@@ -50,7 +50,6 @@ Neovim Lazy setup environment files for myself with Claude / Claude Code
 │       ├── claudecode.lua
 │       ├── cmp.lua
 │       ├── codecompanion.lua
-│       ├── denops.lua
 │       ├── lsp.lua
 │       ├── lualine.lua
 │       ├── minuet.lua
@@ -61,7 +60,7 @@ Neovim Lazy setup environment files for myself with Claude / Claude Code
 │       ├── render-markdown.lua
 │       ├── rustaceanvim.lua
 │       ├── telescope.lua
-│       └── vim-shareedit.lua
+│       └── which-key.lua
 ├── setup
 │   ├── README.md
 │   ├── install.sh
