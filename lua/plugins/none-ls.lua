@@ -19,10 +19,8 @@ return {
           condition = if_installed("stylua"),
           filetypes = { "lua" },
         }),
-        null_ls.builtins.formatting.shfmt.with({
-          condition = if_installed("shfmt"),
-          filetypes = { "sh" },
-        }),
+        -- シェルスクリプトの整形（shfmt）は lsp/bashls.lua が受け持つ。
+        -- none-ls から呼ぶと ftplugin/sh.lua の字下げ幅が渡らず、タブになる。
         null_ls.builtins.formatting.prettierd.with({
           condition = if_installed("prettierd"),
           filetypes = { "javascript", "typescript", "json", "markdown" },

@@ -3,7 +3,7 @@
 -- Rust は rustaceanvim が起動するため、ここには含めない（二重起動すると競合する）。
 local M = {}
 
-M.servers = { "clangd", "basedpyright", "ruff", "ruby_lsp", "lua_ls", "marksman", "efm" }
+M.servers = { "clangd", "basedpyright", "ruff", "ruby_lsp", "lua_ls", "bashls", "marksman", "efm" }
 
 ---整形。none-ls に使えるツールがあればそれを、なければ言語サーバーを使う
 local function format()

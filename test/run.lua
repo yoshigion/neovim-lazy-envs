@@ -97,6 +97,26 @@ end
 function T.lua()
   jump({ label = "Lua 関数定義へ", dir = "lua", file = "main.lua", at = "util.double", word = "double", lsp = "lua_ls", to = "lua/util.lua:2", via = "LSP" })
 end
+function T.sh()
+  jump({ label = "bash source 先の関数へ", dir = "sh", file = "main.sh", at = "greet_user ", word = "greet_user", lsp = "bashls", to = "sh/lib/util.sh:3", via = "LSP" })
+  jump({ label = "bash source 先のファイルへ", dir = "sh", file = "main.sh", at = "lib/util.sh", word = "util", lsp = "bashls", to = "sh/lib/util.sh:1", via = "LSP" })
+  jump({ label = "bash 動的に読み込む関数へ", dir = "sh", file = "main.sh", at = "plugin_hello", word = "plugin_hello", lsp = "bashls", to = "sh/plugins/hello.sh:2", via = "ctags" })
+
+  vim.cmd("silent! %bwipeout!")
+  vim.cmd.edit(W .. "/sh/main.sh")
+  local d = {}
+  wait(20000, function()
+    d = vim.tbl_filter(function(x) return x.source == "shellcheck" and x.code == "SC2086" end, vim.diagnostic.get(0))
+    return #d > 0
+  end)
+  report(#d > 0, "shellcheck の指摘", d[1] and ("SC2086（%d行目）"):format(d[1].lnum + 1) or "なし")
+
+  -- ftplugin/sh.lua の字下げ幅（空白4つ）に揃うかを見る
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "#!/usr/bin/env bash", "if true; then", "  echo ok", "fi" })
+  press("\\=")
+  local function line() return vim.api.nvim_buf_get_lines(0, 2, 3, false)[1] end
+  report(wait(10000, function() return line() == "    echo ok" end), "shfmt での整形", vim.inspect(line()))
+end
 function T.doc()
   jump({ label = "AsciiDoc include:: 先へ", dir = "doc", file = "index.adoc", at = "design.adoc", word = "design", to = "doc/chapters/design.adoc:1" })
   jump({ label = "AsciiDoc <<id>>（別ファイル）へ", dir = "doc", file = "index.adoc", at = "sec-design", word = "sec", to = "doc/chapters/design.adoc:1" })
@@ -124,6 +144,7 @@ function T.complete()
     { "rs/src/util.rs", "rust-analyzer", "fn z(){ Counter::ne", "new" },
     { "rb/main.rb", "ruby_lsp", "Greet", "Greeter" },
     { "lua/main.lua", "lua_ls", "util.dou", "double" },
+    { "sh/main.sh", "bashls", "greet", "greet_user" },
   }) do
     vim.cmd("silent! %bwipeout!")
     vim.cmd.edit(W .. "/" .. t[1])
@@ -253,12 +274,16 @@ end
 
 local v = vim.version()
 say(("Neovim %d.%d.%d"):format(v.major, v.minor, v.patch))
-for _, name in ipairs({ "cpp", "cnodb", "py", "rs", "rb", "lua", "doc", "complete", "ai" }) do
+for _, name in ipairs({ "cpp", "cnodb", "py", "rs", "rb", "lua", "sh", "doc", "complete", "ai" }) do
   if #only == 0 or vim.tbl_contains(only, name) then
     say("[" .. name .. "]")
     if name == "cnodb" then
       vim.cmd.edit(W .. "/cnodb/src/app.c")
       if not wait_tags("cnodb") then report(false, "ctags 自動生成", "") end
+    end
+    if name == "sh" then
+      vim.cmd.edit(W .. "/sh/main.sh")
+      if not wait_tags("sh") then report(false, "ctags 自動生成", "") end
     end
     local ok, err = xpcall(T[name], debug.traceback)
     if not ok then report(false, name, err) end

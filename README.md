@@ -34,6 +34,7 @@ Neovim Lazy setup environment files for myself with Claude / Claude Code and Git
 ├── lazy-lock.json
 ├── lsp
 │   ├── basedpyright.lua
+│   ├── bashls.lua
 │   ├── clangd.lua
 │   ├── efm.lua
 │   ├── lua_ls.lua
@@ -73,6 +74,7 @@ Neovim Lazy setup environment files for myself with Claude / Claude Code and Git
 │       └── which-key.lua
 ├── setup
 │   ├── README.md
+│   ├── claude-plugins
 │   ├── copilot-lsp.json
 │   ├── install.sh
 │   ├── textlintrc.json

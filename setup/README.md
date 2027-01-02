@@ -1,6 +1,6 @@
 # 開発環境のセットアップと使い方
 
-C/C++・Python・Rust・Ruby・Lua の開発とコードリーディング、AsciiDoc・Markdown の文書作成、Claude / Claude Code と GitHub Copilot の利用を、WSL2 と Ubuntu PC で同じ設定にするための手順です。
+C/C++・Python・Rust・Ruby・Lua・bash スクリプトの開発とコードリーディング、AsciiDoc・Markdown の文書作成、Claude / Claude Code と GitHub Copilot の利用を、WSL2 と Ubuntu PC で同じ設定にするための手順です。
 
 ## 前提
 
@@ -19,7 +19,7 @@ C/C++・Python・Rust・Ruby・Lua の開発とコードリーディング、Asc
 ```bash
 cd ~/.config/nvim
 setup/install.sh          # apt と /opt/neovim の更新では sudo を使う
-test/run.sh               # 5言語のジャンプ・補完、文書の校正、Claude と Copilot の設定を自動で確認
+test/run.sh               # 6言語のジャンプ・補完、文書の校正、Claude と Copilot の設定を自動で確認
 ```
 
 `install.sh` は何度実行しても安全です。一部だけ実行するときは `setup/install.sh --only clangd,ctags` のように指定します。
@@ -203,6 +203,23 @@ Buildroot のフォルダで起動すると、`output/` が `.gitignore` の対�
 
 アセンブラ（`.S`）で書かれた関数は、`gd` ではヘッダの宣言までしか移動できません。関数名の上で `<leader>fw` を押すか、`<leader>fg` の入力欄に関数名を入れて、`func 関数名` の行を探します。`<leader>fw` で機種ごとの同名の関数が並ぶときは、続けて `qemu` と入力して絞り込みます。たとえば `plat_my_core_pos` の定義は、`plat/qemu/common/aarch64/plat_helpers.S` にあります。
 
+### bash スクリプト
+
+補完、ジャンプ、参照の一覧、名前の変更は bash-language-server、診断は ShellCheck、整形は shfmt が受け持ちます。対象は `.sh` と `.bash` のほか、1行目が `#!/usr/bin/env bash` や `#!/bin/sh` のファイルです。
+
+bash-language-server は、`source` で読み込んだファイルの関数と変数を、補完とジャンプの対象にします。`source "$HERE/lib/util.sh"` のように、先頭だけが変数のパスも読み取ります。それ以外の書き方で読み込み先が分からないときは、直前の行で教えます。
+
+```bash
+# shellcheck source=lib/util.sh
+source "$(find_lib util)"
+```
+
+ループなどで動的に読み込む関数には、ctags でジャンプします。
+
+ShellCheck の指摘のうち `SC2086` などは、`<leader>ca` で修正できます。意図した書き方なら、直前の行に `# shellcheck disable=SC2086` と書くと、指摘が消えます。プロジェクト全体の設定は `.shellcheckrc` に書きます。
+
+`<leader>=` の字下げは空白4つです（`ftplugin/sh.lua`）。プロジェクトに `.editorconfig` があれば、その字下げに従います。整形の対象はファイル全体だけで、選択範囲だけの整形はできません。
+
 ## 検索
 
 `<leader>ff` ファイル、`fg` 全文、`fw` カーソル下の単語、`fb` 開いているファイル、`fr` 直前の検索の再表示、`fk` キー割り当て。
@@ -256,7 +273,7 @@ claude mcp add --scope user <名前> -- <起動コマンド> <引数>
 claude mcp list
 ```
 
-`install.sh` は、Claude Code にも同じ言語サーバーをプラグインとして登録します。編集直後の型エラーの検知と、シンボル単位の検索に使われます。不要なら `setup/install.sh --skip claude` で飛ばせます。
+`install.sh` は、Claude Code にも同じ言語サーバーをプラグインとして登録します。編集直後の型エラーの検知と、シンボル単位の検索に使われます。bash には公式のプラグインが無いため、`setup/claude-plugins` に置いたものを登録します。不要なら `setup/install.sh --skip claude` で飛ばせます。
 
 ### GitHub Copilot
 
@@ -307,7 +324,7 @@ Copilot CLI を導入した後で、内蔵のツールに切り替えるには�
 | ジャンプできない | `:JumpInfo`、`:checkhealth vim.lsp` |
 | Ruby で LSP が動かない | `Gemfile` があって `Gemfile.lock` が無いと ruby-lsp は起動しない。`bundle install` を実行する |
 | rbenv に Ruby の版を追加した | `setup/install.sh --only ruby`（gem は版ごとに入るため、全ての版に ruby-lsp を入れる） |
-| nvm の既定の版を変えた | `setup/install.sh --only node,copilot`（textlint や Copilot CLI を入れ直す。Claude Code は nvm と無関係なので不要） |
+| nvm の既定の版を変えた | `setup/install.sh --only node,copilot`（textlint、bash-language-server、Copilot CLI を入れ直す。Claude Code は nvm と無関係なので不要） |
 | Python のパッケージに飛べない | `:JumpInfo` の「Python」が、そのプロジェクトの環境か確認する。`.venv`、`.python-version` の順に使う |
 | AI のキーで「停止中です」と出る | `echo "$NVIM_CLAUDE / $NVIM_COPILOT"`。`off` のほうは読み込まれない |
 | Claude の補完が出ない、チャットがエラーになる | `ANTHROPIC_API_KEY` が設定されているか |

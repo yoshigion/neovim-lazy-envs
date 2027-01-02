@@ -24,6 +24,11 @@
     "lua-language-server": {
       "command": "lua-language-server",
       "fileExtensions": { ".lua": "lua" }
+    },
+    "bash-language-server": {
+      "command": "bash-language-server",
+      "args": ["start"],
+      "fileExtensions": { ".sh": "shellscript", ".bash": "shellscript" }
     }
   }
 }

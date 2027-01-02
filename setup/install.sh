@@ -4,7 +4,7 @@
 #   setup/install.sh --only a,b      指定した手順だけ実行
 #   setup/install.sh --skip a,b      指定した手順を飛ばす
 #   setup/install.sh --check         導入状況の確認だけ
-# 手順: apt nvim ctags clangd lua docs node python rust ruby claude copilot config plugins
+# 手順: apt nvim ctags clangd lua bash docs node python rust ruby claude copilot config plugins
 # ~/.bashrc の NVIM_CLAUDE=off / NVIM_COPILOT=off で使わないことにしたほうは、導入も確認も飛ばす。
 # 前提: Ruby は rbenv、Node.js は nvm、Python は pyenv で管理し、Neovim は /opt/neovim に置く。
 #       rbenv / nvm / pyenv 本体の導入手順は setup/README.md を参照。
@@ -21,7 +21,7 @@ OPT="$HOME/.local/opt/devenv"
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
 NVIM_ROOT=/opt/neovim
 NVIM_DIR="$NVIM_ROOT/nvim-linux-x86_64"
-ALL_STEPS=(apt nvim ctags clangd lua docs node python rust ruby claude copilot config plugins)
+ALL_STEPS=(apt nvim ctags clangd lua bash docs node python rust ruby claude copilot config plugins)
 PATH_ORIG="$PATH"
 export PATH="$NVIM_DIR/bin:$BIN:$HOME/.cargo/bin:$PATH"
 
@@ -195,6 +195,25 @@ do_lua() {
   ok "lua-language-server $("$OPT/luals/run" --version)"
 }
 
+# bash-language-server 本体は npm のパッケージなので do_node で入れる。ここでは診断と整形のツールを入れる
+do_bash() {
+  if ! done_already shellcheck "$SHELLCHECK_VERSION"; then
+    fetch "https://github.com/koalaman/shellcheck/releases/download/v$SHELLCHECK_VERSION/shellcheck-v$SHELLCHECK_VERSION.linux.x86_64.tar.xz" "$TMP/shellcheck.txz"
+    fresh_dir shellcheck "$SHELLCHECK_VERSION"
+    tar -xJf "$TMP/shellcheck.txz" -C "$OPT/shellcheck-$SHELLCHECK_VERSION" --strip-components=1
+    commit_dir shellcheck "$SHELLCHECK_VERSION"
+  fi
+  link "$OPT/shellcheck/shellcheck" shellcheck
+  if ! done_already shfmt "$SHFMT_VERSION"; then
+    fresh_dir shfmt "$SHFMT_VERSION"
+    fetch "https://github.com/mvdan/sh/releases/download/v$SHFMT_VERSION/shfmt_v${SHFMT_VERSION}_linux_amd64" "$OPT/shfmt-$SHFMT_VERSION/shfmt"
+    chmod +x "$OPT/shfmt-$SHFMT_VERSION/shfmt"
+    commit_dir shfmt "$SHFMT_VERSION"
+  fi
+  link "$OPT/shfmt/shfmt" shfmt
+  ok "shellcheck $("$OPT/shellcheck/shellcheck" --version | sed -n 's/^version: //p') / shfmt $("$OPT/shfmt/shfmt" --version)"
+}
+
 do_docs() {
   if ! done_already marksman "$MARKSMAN_VERSION"; then
     fresh_dir marksman "$MARKSMAN_VERSION"
@@ -236,9 +255,10 @@ do_node() {
   [ -d "$root/textlint" ] || pkgs+=("textlint@$TEXTLINT_VERSION")
   [ -d "$root/textlint-plugin-asciidoctor" ] || pkgs+=("textlint-plugin-asciidoctor@$TEXTLINT_ASCIIDOCTOR_VERSION")
   [ -d "$root/textlint-rule-preset-ja-technical-writing" ] || pkgs+=("textlint-rule-preset-ja-technical-writing@$TEXTLINT_JA_VERSION")
+  [ -d "$root/bash-language-server" ] || pkgs+=("bash-language-server@$BASHLS_VERSION")
   if claude_enabled && [ ! -d "$root/pyright" ]; then pkgs+=(pyright); fi # Claude Code の Python プラグインが使う
   if [ ${#pkgs[@]} -gt 0 ]; then npm install -g --loglevel=error --no-fund --no-audit "${pkgs[@]}"; fi
-  ok "node $(node -v) / textlint $(textlint --version)"
+  ok "node $(node -v) / textlint $(textlint --version) / bash-language-server $(bash-language-server --version)"
 }
 
 do_python() {
@@ -322,7 +342,15 @@ do_claude() {
       claude plugin install "$p@$market" >/dev/null 2>&1 || warn "Claude Code プラグイン $p を導入できませんでした"
     fi
   done
-  ok "Claude Code 用 LSP プラグイン（C/C++, Python, Rust, Ruby, Lua）"
+  # bash は公式のプラグインが無いため、このリポジトリに置いたもの（setup/claude-plugins）を登録する
+  local own=nvim-devenv
+  if [[ "$(claude plugin marketplace list 2>/dev/null || true)" != *"$own"* ]]; then
+    claude plugin marketplace add "$HERE/claude-plugins" >/dev/null 2>&1 || warn "$HERE/claude-plugins を Claude Code に登録できませんでした"
+  fi
+  if ! grep -q "bash-lsp@$own" <<<"$installed"; then
+    claude plugin install "bash-lsp@$own" >/dev/null 2>&1 || warn "Claude Code プラグイン bash-lsp を導入できませんでした"
+  fi
+  ok "Claude Code 用 LSP プラグイン（C/C++, Python, Rust, Ruby, Lua, bash）"
 }
 
 # WSL2 では Windows 側の copilot も PATH に見えるため、Linux 側のものだけを数える
@@ -410,7 +438,7 @@ do_check() {
   load_pyenv || true
   step "導入状況（$(is_wsl && echo WSL2 || echo Ubuntu)）"
   local c path
-  for c in nvim ctags clangd lua-language-server marksman efm-langserver textlint basedpyright-langserver ruff rust-analyzer ruby-lsp rg node tmux bear sqlite3; do
+  for c in nvim ctags clangd lua-language-server bash-language-server shellcheck shfmt marksman efm-langserver textlint basedpyright-langserver ruff rust-analyzer ruby-lsp rg node tmux bear sqlite3; do
     if path="$(command -v "$c")"; then ok "$(printf '%-26s %s' "$c" "$path")"; else warn "$(printf '%-26s 見つかりません' "$c")"; fi
   done
   local got

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 5言語＋文書のジャンプ・診断・補完と、Claude・GitHub Copilot の設定が実際に動くかを、サンプルプロジェクトで確認する。
+# 6言語＋文書のジャンプ・診断・補完と、Claude・GitHub Copilot の設定が実際に動くかを、サンプルプロジェクトで確認する。
 #   test/run.sh          全部
 #   test/run.sh cpp rs   指定したものだけ
 set -euo pipefail

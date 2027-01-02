@@ -1,0 +1,12 @@
+{
+  "name": "nvim-devenv",
+  "owner": { "name": "neovim-lazy-envs" },
+  "description": "Language server plugins that the official marketplace does not have",
+  "plugins": [
+    {
+      "name": "bash-lsp",
+      "source": "./bash-lsp",
+      "description": "Bash language server (diagnostics by ShellCheck)"
+    }
+  ]
+}
