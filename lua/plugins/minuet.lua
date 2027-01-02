@@ -2,6 +2,7 @@
 -- Claude による補完。<C-j> で手動起動する（キーは cmp.lua）。
 return {
   "milanglacier/minuet-ai.nvim",
+  cond = require("configs.ai_switch").claude,
   config = function()
     require("minuet").setup({
       provider = "claude",

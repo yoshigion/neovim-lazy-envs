@@ -14,6 +14,11 @@ local function my_nvim_tree_on_attach(bufnr)
   vim.keymap.set("n", "<C-t>", api.tree.change_root_to_parent, opts("Up"))
   vim.keymap.set("n", "?", api.tree.toggle_help, opts("Help"))
   vim.keymap.set("n", "<C-e>", api.tree.close, opts("Close"))
+  -- Claude Code に渡すキーは plugins/claudecode.lua
+  local ai = require("configs.ai_switch")
+  if not ai.claude then
+    vim.keymap.set("n", "<leader>av", ai.when_any(require("configs.agent").send_tree_node), opts("[Copilot] ファイルを渡す"))
+  end
 end
 
 -- setup body

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 5言語＋文書のジャンプ・診断・補完が実際に動くかを、サンプルプロジェクトで確認する。
+# 5言語＋文書のジャンプ・診断・補完と、Claude・GitHub Copilot の設定が実際に動くかを、サンプルプロジェクトで確認する。
 #   test/run.sh          全部
 #   test/run.sh cpp rs   指定したものだけ
 set -euo pipefail
@@ -9,7 +9,13 @@ trap 'rm -rf "$WORK"' EXIT
 export PATH="/opt/neovim/nvim-linux-x86_64/bin:$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 
 cp -R "$HERE/fixtures/." "$WORK/"
-cmake -S "$WORK/cpp" -B "$WORK/cpp/build" >/dev/null
+# ビルド情報を使うのは C++ のサンプルを開くテストだけ。-S と -B は CMake 3.13 より前では使えない
+case " ${*:-all} " in
+  *" all "* | *" cpp "* | *" complete "*)
+    mkdir "$WORK/cpp/build"
+    (cd "$WORK/cpp/build" && cmake .. >/dev/null)
+    ;;
+esac
 cp "$HERE/../setup/textlintrc.json" "$WORK/doc/.textlintrc.json"
 for d in "$WORK"/*/; do
   git -C "$d" init -q

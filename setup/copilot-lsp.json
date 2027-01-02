@@ -1,0 +1,29 @@
+{
+  "lspServers": {
+    "clangd": {
+      "command": "clangd",
+      "args": ["--background-index", "--log=error"],
+      "fileExtensions": {
+        ".c": "c", ".h": "c", ".cc": "cpp", ".cpp": "cpp", ".cxx": "cpp",
+        ".hh": "cpp", ".hpp": "cpp", ".hxx": "cpp"
+      }
+    },
+    "basedpyright": {
+      "command": "basedpyright-langserver",
+      "args": ["--stdio"],
+      "fileExtensions": { ".py": "python", ".pyi": "python" }
+    },
+    "rust-analyzer": {
+      "command": "rust-analyzer",
+      "fileExtensions": { ".rs": "rust" }
+    },
+    "ruby-lsp": {
+      "command": "ruby-lsp",
+      "fileExtensions": { ".rb": "ruby", ".rake": "ruby", ".gemspec": "ruby" }
+    },
+    "lua-language-server": {
+      "command": "lua-language-server",
+      "fileExtensions": { ".lua": "lua" }
+    }
+  }
+}

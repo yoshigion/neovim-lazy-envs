@@ -11,7 +11,7 @@
 --  end,
 --})
 
--- Claude Code など外部で書き換えられたファイルを自動で読み直す
+-- Claude Code や Copilot CLI など外部で書き換えられたファイルを自動で読み直す
 vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold", "TermLeave" }, {
   group = vim.api.nvim_create_augroup("AutoRead", { clear = true }),
   callback = function()

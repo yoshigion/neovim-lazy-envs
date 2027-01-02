@@ -158,9 +158,102 @@ function T.complete()
   report(vim.tbl_contains(names, "nvim_lsp"), "nvim-cmp の候補元", table.concat(names, ", "))
 end
 
+local AI = {}
+function AI.copilot()
+  vim.cmd("silent! %bwipeout!")
+  vim.cmd.edit(W .. "/py/main.py")
+  -- GitHub からの通知（利用権がない場合など）は選択画面になり、入力待ちで止まる。答えずに文面だけ控える
+  local notice
+  vim.lsp.handlers["window/showMessageRequest"] = function(_, params)
+    notice = params.message
+    return vim.NIL
+  end
+  require("lazy").load({ plugins = { "copilot.lua" } })
+  local client, started
+  started = wait(60000, function()
+    client = vim.lsp.get_clients({ bufnr = 0, name = "copilot" })[1]
+    return client ~= nil and require("copilot.client").initialized -- 接続先の設定を送り終えるまで待つ
+  end)
+  -- サインイン済みなら GitHub に問い合わせるため、社内のプロキシ経由などでは時間がかかることがある
+  local r = started and client:request_sync("checkStatus", vim.empty_dict(), 60000, 0) or nil
+  local status = vim.tbl_get(r or {}, "result", "status")
+  local signed_in = status == "OK"
+  local detail = not started and "起動しません（:checkhealth copilot で確認）"
+    or not r and "起動したが、60秒待っても応答なし（通信を確認して再実行）"
+    or signed_in and "サインイン済み"
+    or status == "NotSignedIn" and "未サインイン（:Copilot auth）"
+    or status == "NotAuthorized" and "サインイン済みだが、このアカウントでは Copilot を使えない"
+    or status or vim.tbl_get(r, "err", "message") or "不明な応答"
+  local host = require("configs.copilot_host").host() or "github.com"
+  report(status ~= nil and status ~= "NotAuthorized", "Copilot の言語サーバー", host .. " " .. detail)
+  if notice then say("     GitHub からの通知: " .. notice) end
+  if signed_in then -- 実際に候補が返るかは、サインイン後だけ確かめられる
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "def fibonacci(n):", "    " })
+    vim.wo.virtualedit = "onemore" -- 挿入モードと同じく、カーソルを行末の先に置く
+    vim.api.nvim_win_set_cursor(0, { 2, 4 })
+    local text, reason
+    wait(30000, function()
+      vim.wait(300) -- 変更がサーバーに届くのを待つ
+      local done
+      require("copilot.api").get_completions(client, require("copilot.util").get_doc_params(), function(err, data)
+        text, done = vim.tbl_get(data or {}, "completions", 1, "displayText"), true
+        reason = type(err) == "table" and err.message or err
+      end)
+      vim.wait(10000, function() return done end, 50)
+      return text ~= nil
+    end)
+    report(text ~= nil, "Copilot の補完", text and vim.split(text, "\n")[1] or reason or "候補なし")
+    -- チャット用の認証だけを確かめる（モデルは呼ばないため、AI クレジットは消費しない）
+    local chat = require("codecompanion.adapters.http.copilot.token").fetch({ force = true })
+    report(chat.copilot_token ~= nil, "Copilot のチャット", vim.tbl_get(chat, "endpoints", "api") or "認証できません")
+  end
+  local cli = require("configs.agent").has_cli()
+  local name = cli and "copilot_acp" or "copilot"
+  local ok, adapter = pcall(function() return require("codecompanion.adapters").resolve(name) end)
+  report(ok and adapter ~= nil and adapter.name == name, "Copilot のエージェント", cli and "Copilot CLI" or "CodeCompanion の内蔵ツール")
+end
+
+-- Claude は、API を呼ばずに確かめられる範囲だけを調べる（料金がかからないように）
+function AI.claude()
+  require("lazy").load({ plugins = { "claudecode.nvim", "nvim-cmp" } })
+  local port
+  wait(10000, function()
+    port = require("claudecode").state.port
+    return port ~= nil
+  end)
+  local cmd = vim.fn.exepath("claude")
+  report(port ~= nil and cmd ~= "", "Claude Code の接続待ち", port and cmd ~= "" and cmd or port and "claude コマンドが見つかりません" or "起動しません")
+  local key = vim.env.ANTHROPIC_API_KEY and "" or "（ANTHROPIC_API_KEY が未設定）"
+  local ok, adapter = pcall(function() return require("codecompanion.adapters").resolve("anthropic") end)
+  report(ok and adapter ~= nil and adapter.name == "anthropic", "Claude のチャット", "CodeCompanion" .. key)
+  local names = vim.tbl_map(function(x) return x.name end, require("cmp").get_config().sources)
+  report(vim.tbl_contains(names, "minuet"), "Claude の補完", "minuet" .. key)
+end
+
+-- 止めているほうは、プラグインが読み込まれていないことを確かめる
+local function check_off(label, var, plugins)
+  local loaded = vim.tbl_filter(function(p) return require("lazy.core.config").plugins[p] ~= nil end, plugins)
+  report(#loaded == 0, label .. " は停止中", #loaded == 0 and var .. "=off" or "読み込まれています: " .. table.concat(loaded, ", "))
+end
+
+function T.ai()
+  local ai = require("configs.ai_switch")
+  if ai.claude then AI.claude() else check_off("Claude", "NVIM_CLAUDE", { "claudecode.nvim", "minuet-ai.nvim" }) end
+  if ai.copilot then AI.copilot() else check_off("GitHub Copilot", "NVIM_COPILOT", { "copilot.lua" }) end
+  if ai.any then
+    local want = ai.claude and "anthropic" or "copilot"
+    local got = require("codecompanion.config").interactions.chat.adapter
+    report(got == want, "チャットの既定", tostring(type(got) == "table" and got.name or got))
+    local A = require("codecompanion.config").adapters
+    local listed = (A.http.anthropic ~= nil) == ai.claude and (A.acp.claude_code ~= nil) == ai.claude
+      and (A.http.copilot ~= nil) == ai.copilot and (A.acp.copilot_acp ~= nil) == ai.copilot
+    report(listed, "チャットの接続先の一覧", listed and "使うものだけ" or "On/Off と一致しません")
+  end
+end
+
 local v = vim.version()
 say(("Neovim %d.%d.%d"):format(v.major, v.minor, v.patch))
-for _, name in ipairs({ "cpp", "cnodb", "py", "rs", "rb", "lua", "doc", "complete" }) do
+for _, name in ipairs({ "cpp", "cnodb", "py", "rs", "rb", "lua", "doc", "complete", "ai" }) do
   if #only == 0 or vim.tbl_contains(only, name) then
     say("[" .. name .. "]")
     if name == "cnodb" then

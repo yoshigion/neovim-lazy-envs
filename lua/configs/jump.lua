@@ -319,7 +319,7 @@ function M.info()
     else
       add("  ビルド情報 : × compile_commands.json がありません。clangd は別ファイルの定義や")
       add("               include パスを知らないため、精度が大きく落ちます。")
-      add("               作り方: CMake → cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON")
+      add("               作り方: CMake → (mkdir -p build && cd build && cmake .. -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)")
       add("                       Make  → bear -- make")
     end
   end

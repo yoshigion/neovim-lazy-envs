@@ -57,7 +57,8 @@ function M.setup()
     group = vim.api.nvim_create_augroup("LspKeymaps", { clear = true }),
     callback = function(ev)
       local client = vim.lsp.get_client_by_id(ev.data.client_id)
-      if not client then return end
+      -- Copilot は補完専用で全てのファイルに付くため、キーの割り当て対象から外す
+      if not client or client.name == "copilot" then return end
       -- Python の hover は basedpyright に任せる（ruff は lint と整形を担当）
       if client.name == "ruff" then client.server_capabilities.hoverProvider = false end
       attach_keymaps(ev.buf)

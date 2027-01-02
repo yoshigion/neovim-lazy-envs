@@ -3,6 +3,7 @@
 local claude_cmd = vim.fn.exepath("claude") -- PATH上の claude を動的に解決（バージョン更新に追従）
 return {
   "coder/claudecode.nvim",
+  cond = require("configs.ai_switch").claude,
   dependencies = {
     { "folke/snacks.nvim" },
   },
